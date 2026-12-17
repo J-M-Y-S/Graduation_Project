@@ -3,6 +3,32 @@ public sealed class QuizQuestion
     public readonly string Prompt, Explanation, Review;
     public readonly string[] Choices;
     public readonly int Answer;
+    private readonly string[] accepted;
+    public bool IsBlank => accepted != null;
+    public string TypeName => IsBlank ? "填空题" : Choices.Length == 2 ? "判断题" : "单选题";
+    public string Key => IsBlank ? accepted[0] : Label(Answer);
+
+    public string Label(int index)
+    {
+        return Choices.Length == 2 ? Choices[index] : $"{(char)('A' + index)}    {Choices[index]}";
+    }
+
+    public bool Accepts(string value)
+    {
+        if (!IsBlank || string.IsNullOrWhiteSpace(value)) return false;
+        string normalized = value.Normalize(System.Text.NormalizationForm.FormKC).Trim();
+        return System.Array.Exists(accepted, answer =>
+            string.Equals(answer, normalized, System.StringComparison.OrdinalIgnoreCase));
+    }
+
+    public QuizQuestion(string prompt, bool answer, string explanation, string review)
+        : this(prompt, answer ? 0 : 1, explanation, review, "正确", "错误") { }
+
+    public QuizQuestion(string prompt, string[] solutions, string explanation, string review)
+        : this(prompt, -1, explanation, review)
+    {
+        accepted = solutions;
+    }
 
     public QuizQuestion(string prompt, int answer, string explanation, string review, params string[] choices)
     {
@@ -17,6 +43,61 @@ public sealed class QuizQuestion
 public static class QuizQuestionBank
 {
     public static readonly string[] Categories = { "基础概念与仪器", "实操情境", "曲线与结果判读" };
+    public static readonly QuizQuestion[][] Judgments =
+    {
+        new[]
+        {
+            new QuizQuestion("片剂尚未完全散开时，部分成分也可能已经进入介质。", true, "崩解与溶出可以同时发生。", "科普 → 什么是溶出"),
+            new QuizQuestion("只要两种中药片剂的外观相同，就能认定它们的溶出曲线一致。", false, "外观无法确定处方、结构及目标成分的释放情况。", "科普 → 中药特点"),
+            new QuizQuestion("科普页中桨叶的演示转速就是实操页当前设定的转速。", false, "部件动画用于展示运动方式，实验转速需在参数面板核对。", "科普 → 仪器部件"),
+            new QuizQuestion("升降支柱能支承机头，并在机头升降时起导向作用。", true, "支柱帮助上部组件沿规定方向移动。", "科普 → 升降支柱"),
+            new QuizQuestion("使用多个溶杯，可以在不同杯位平行观察片剂的变化。", true, "平行观察时还需记录每个杯位对应的条件。", "科普 → 溶杯")
+        },
+        new[]
+        {
+            new QuizQuestion("把取样时点设为 5、10、15 分钟，第三次提示会在运行第 30 分钟出现。", false, "时点从运行起点计算，第三次提示在第 15 分钟。", "实操导览 → 参数与取样"),
+            new QuizQuestion("即使 A、B 两杯共用一组转速设置，也可以分别核对各杯的取样时点。", true, "转速分组和各杯的取样安排是两项设置。", "实操导览 → 参数与取样"),
+            new QuizQuestion("切换曲线屏的观察杯位就能把已投放的片剂转移到另一杯。", false, "切换显示只改变观察对象，投片前需核对目标杯。", "实操导览 → 投片与定位"),
+            new QuizQuestion("运行前既要检查目标杯内是否有液体，也要核对当前温度。", true, "液体状态与温度都属于准备环节的检查项。", "实操导览 → 介质与温度"),
+            new QuizQuestion("只记录取样时间，就能同时确定取样体积和取样位置。", false, "时间、体积和位置需要分别说明。", "科普 → 介质与取样")
+        },
+        new[]
+        {
+            new QuizQuestion("两条曲线在第 10 分钟相交，说明两组在该时刻的纵轴读数相同。", true, "同一坐标系中的交点对应相同的时间和百分比。", "科普 → 曲线读图"),
+            new QuizQuestion("示意溶出百分比从 40% 上升到 60%，相对原值提高了 20%。", false, "增加了 20 个百分点，相对增幅是 20 除以 40，即 50%。", "科普 → 曲线读图"),
+            new QuizQuestion("两条曲线的终点相同，足以证明它们在前 5 分钟的变化也相同。", false, "终点只能说明最后一个时点的读数，早期过程需单独比较。", "科普 → 曲线读图"),
+            new QuizQuestion("在相同的时间区间内，示意溶出百分比增加越多，该段平均增速越大。", true, "平均增速等于百分比变化量除以时间间隔。", "科普 → 曲线读图"),
+            new QuizQuestion("比较搅拌条件时，如果同时更换了介质，曲线差异就可能有多个原因。", true, "介质也可能影响溶出过程，应控制其他条件。", "科普 → 搅拌条件对比")
+        }
+    };
+
+    public static readonly QuizQuestion[][] Blanks =
+    {
+        new[]
+        {
+            new QuizQuestion("片剂结构散开、形成较小颗粒的过程称为____。", new[] { "崩解", "崩解过程" }, "崩解描述片剂结构的变化。", "科普 → 什么是崩解"),
+            new QuizQuestion("在规定条件下，目标成分从片剂中溶解并进入介质的过程称为____。", new[] { "溶出", "溶出过程" }, "溶出关注目标成分进入介质的情况。", "科普 → 什么是溶出"),
+            new QuizQuestion("仪器模型中，用于盛放溶出介质和片剂的容器叫____。", new[] { "溶杯", "溶出杯" }, "各溶杯对应不同杯位。", "科普 → 溶杯"),
+            new QuizQuestion("在桨法演示中，直接旋转并搅动介质的部件叫____。", new[] { "搅拌桨", "桨", "桨叶" }, "桨叶旋转使杯内介质流动。", "科普 → 搅拌桨"),
+            new QuizQuestion("仪器上承载搅拌轴、可随升降机构上下移动的上部组件叫____。", new[] { "机头", "仪器机头" }, "装样和运行前都要检查机头位置。", "科普 → 机头")
+        },
+        new[]
+        {
+            new QuizQuestion("参数面板用____表示每分钟转数。（填三个英文字母）", new[] { "rpm" }, "rpm 是转速单位，表示每分钟的转数。", "实操导览 → 参数与取样"),
+            new QuizQuestion("取样时间以分钟为单位，面板使用的三个英文字母缩写是____。", new[] { "min" }, "min 表示分钟。", "实操导览 → 参数与取样"),
+            new QuizQuestion("某杯取样时点为 5、10、15 分钟。运行到第 7 分钟，距离下一次提示还有____分钟。", new[] { "3", "三" }, "下一时点为第 10 分钟，10 减 7 得 3。", "实操导览 → 运行与观察"),
+            new QuizQuestion("在 AB／CD 转速分组中，和 C 杯共用一组转速设置的是____杯。（填字母）", new[] { "D", "D杯" }, "C 杯和 D 杯对应 CD 组。", "实操导览 → 参数与取样"),
+            new QuizQuestion("演示时目标温度为 37 ℃，当前读数为 35 ℃，还相差____℃。", new[] { "2", "二", "两" }, "目标值减去当前读数，温差为 2 ℃。", "实操导览 → 介质与温度")
+        },
+        new[]
+        {
+            new QuizQuestion("科普对比图中，教学时间标在____轴上。（填“横”或“纵”）", new[] { "横", "横轴", "x", "x轴" }, "沿横轴定位观察时点。", "科普 → 曲线读图"),
+            new QuizQuestion("科普对比图中，示意溶出百分比标在____轴上。（填“横”或“纵”）", new[] { "纵", "纵轴", "y", "y轴" }, "纵轴给出对应时刻的示意溶出百分比。", "科普 → 曲线读图"),
+            new QuizQuestion("同一时刻，甲组读数为 72%，乙组为 54%。甲组高出____个百分点。", new[] { "18", "十八" }, "两组纵轴读数相减，72 减 54 得 18。", "科普 → 曲线读图"),
+            new QuizQuestion("第 5 分钟读数为 20%，第 15 分钟为 50%。这段时间平均每分钟增加____个百分点。", new[] { "3", "三" }, "10 分钟内增加 30 个百分点，平均每分钟增加 3 个百分点。", "科普 → 曲线读图"),
+            new QuizQuestion("科普页的搅拌条件对比中，两组保持片剂、介质和温度一致，仅改变搅拌____。", new[] { "转速", "速度", "搅拌转速", "搅拌速度" }, "控制其他条件，才能比较不同转速下的示意曲线。", "科普 → 搅拌条件对比")
+        }
+    };
     public static readonly QuizQuestion[][] Groups =
     {
         new QuizQuestion[]
