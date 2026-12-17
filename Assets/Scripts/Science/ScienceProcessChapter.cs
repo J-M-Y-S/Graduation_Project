@@ -12,6 +12,8 @@ namespace ScienceEducation
         public Button playButton, replayButton, nextStageButton;
         public Image progressFill;
         public Text statusLabel;
+        public Text stageHeading, stageExplanation, stageNote;
+        public bool HasStageNotes => stageHeading != null && stageExplanation != null && stageNote != null;
         public int CurrentStage { get; private set; }
         public float NormalizedProgress { get; private set; }
         public bool IsPlaying { get; private set; }
@@ -24,7 +26,7 @@ namespace ScienceEducation
             "外观变化只是观察线索。判断某一成分的溶出量，需要按适用方法取样、检测和计算；片剂消失不等于全部成分完全溶出。"
         };
         static readonly string[] Notes = {
-            "点击播放观看本段，段末自动暂停。可直接点击上方节点定位；这里的进度仅表示演示播放位置。",
+            "点击播放观看本段，段末自动暂停。可直接点击阶段名称定位。进度条仅表示演示播放位置。",
             "棕色代表片剂或碎片，蓝点代表成分示意。图形与运动经过简化，演示时长不代表真实实验时间。",
             "右侧为局部概念示意，与左侧不按同一比例绘制。蓝点并非气泡，介质中的成分通常不能直接用肉眼这样观察。",
             "参考：WHO《国际药典》崩解试验与溶出试验章节。本示意不用于推算具体中药片剂的溶出量或评价疗效。"
@@ -86,11 +88,20 @@ namespace ScienceEducation
         void Update() { Advance(Time.unscaledDeltaTime); }
         void Refresh()
         {
-            module.objective.fontSize=19;
-            module.objective.text=Explanations[CurrentStage];
-            module.description.fontSize=17;
-            module.description.text=Notes[CurrentStage];
-            module.description.transform.parent.Find("PreviewHeading").GetComponent<Text>().text="观察提示";
+            if (HasStageNotes)
+            {
+                stageHeading.text = StageNames[CurrentStage];
+                stageExplanation.text = Explanations[CurrentStage];
+                stageNote.text = Notes[CurrentStage];
+            }
+            else
+            {
+                module.objective.fontSize=19;
+                module.objective.text=Explanations[CurrentStage];
+                module.description.fontSize=17;
+                module.description.text=Notes[CurrentStage];
+                module.description.transform.parent.Find("PreviewHeading").GetComponent<Text>().text="观察提示";
+            }
             bool atEnd=NormalizedProgress>=(CurrentStage+1)/4f;
             playButton.interactable=!IsComplete;
             playButton.GetComponentInChildren<Text>().text=IsPlaying ? "暂停" : IsComplete ? "已结束" : atEnd ? "继续" : "播放";
@@ -100,8 +111,7 @@ namespace ScienceEducation
             for(int i=0;i<stageButtons.Length;i++)
             {
                 bool selected=i==CurrentStage;
-                stageButtons[i].GetComponent<Image>().color=selected ? new Color32(39,102,94,255) : new Color32(255,254,249,255);
-                stageButtons[i].GetComponentInChildren<Text>().color=selected ? Color.white : new Color32(27,65,61,255);
+                ScienceModuleUI.StyleIndex(stageButtons[i].GetComponent<Image>(), stageButtons[i].GetComponentInChildren<Text>(), selected);
             }
         }
         Material MakeMaterial(Color color, bool unlit=false)
@@ -156,7 +166,7 @@ namespace ScienceEducation
             var cameraObject=new GameObject("ProcessCamera",typeof(Camera));cameraObject.transform.SetParent(displayRoot.transform,false);
             cameraObject.transform.localPosition=new Vector3(0,3,-8);cameraObject.transform.LookAt(displayRoot.transform.position);
             viewCamera=cameraObject.GetComponent<Camera>();viewCamera.cullingMask=1<<28;
-            viewCamera.clearFlags=CameraClearFlags.SolidColor;viewCamera.backgroundColor=new Color32(229,235,225,255);
+            viewCamera.clearFlags=CameraClearFlags.SolidColor;viewCamera.backgroundColor=new Color32(228,239,233,255);
             viewCamera.orthographic=true;viewCamera.orthographicSize=1.25f;viewCamera.nearClipPlane=.1f;viewCamera.farClipPlane=25;
             texture=new RenderTexture(1280,370,24);texture.name="ScienceProcessPreview";texture.Create();viewCamera.targetTexture=texture;processView.texture=texture;
             UpdateVisuals();
