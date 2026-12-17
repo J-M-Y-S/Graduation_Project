@@ -38,8 +38,9 @@ namespace ScienceEducation
             detailHeading.text=(CurrentStep+1).ToString("00")+"  "+StepNames[CurrentStep];
             detailBody.text=Instructions[CurrentStep];
             module.objective.text=Purposes[CurrentStep];module.objective.fontSize=21;
-            module.description.text=Observations[CurrentStep];module.description.fontSize=18;
-            module.description.transform.parent.Find("PreviewHeading").GetComponent<Text>().text="实操观察目标";
+            module.description.text=Observations[CurrentStep].Replace("观察目标：", "");
+            module.description.fontSize=19;
+            SetNoteHeadings("操作目的", "观察重点");
             statusLabel.text="系统操作导览 · 实际实验按适用方法执行";
             StyleSelection();
         }
@@ -50,28 +51,33 @@ namespace ScienceEducation
             detailBody.text="01  外观变化是观察线索，溶出量需要检测依据。\n\n02  比较结果前，先确认片剂、介质与实验条件。\n\n03  教学动画与曲线帮助理解，不代替真实测定。";
             module.objective.text="回顾科普内容，明确接下来要观察和操作的对象。";
             module.objective.fontSize=21;
-            module.description.text="按需要返回科普目录复习，或进入实操。下方“标记本章已学”由你自行确认，进度不是考核成绩。";
-            module.description.fontSize=18;
-            module.description.transform.parent.Find("PreviewHeading").GetComponent<Text>().text="学习与衔接";
-            statusLabel.text="已学 "+module.CompletedCount+" / 5 章 · 可随时复习或进入实操";
+            module.description.text="选择“返回复习”查看章节目录，或选择“进入实操”前往实验室。";
+            module.description.fontSize=19;
+            SetNoteHeadings("实操准备", "下一步");
+            statusLabel.text="本次已学 "+module.CompletedCount+" / 5 章 · 可随时复习或进入实操";
             StyleSelection();
+        }
+        void SetNoteHeadings(string purpose, string observation)
+        {
+            var panel = module.objective.transform.parent;
+            panel.Find("ObjectiveHeading").GetComponent<Text>().text = purpose;
+            panel.Find("PreviewHeading").GetComponent<Text>().text = observation;
         }
         void StyleSelection()
         {
-            for(int i=0;i<stepButtons.Length;i++)
+            for(int i=0;i<=stepButtons.Length;i++)
             {
+                var button = i == stepButtons.Length ? summaryButton : stepButtons[i];
                 bool selected=i==CurrentStep;
-                stepButtons[i].GetComponent<Image>().color=selected?new Color32(39,102,94,255):new Color32(255,254,249,255);
-                stepButtons[i].GetComponentInChildren<Text>().color=selected?Color.white:new Color32(27,65,61,255);
+                var background = button.GetComponent<Image>();
+                ScienceModuleUI.StyleIndex(background, button.GetComponentInChildren<Text>(), selected);
+                if (selected) background.color = new Color32(228,239,233,255);
             }
-            summaryButton.GetComponent<Image>().color=CurrentStep==6?new Color32(39,102,94,255):new Color32(255,254,249,255);
-            summaryButton.GetComponentInChildren<Text>().color=CurrentStep==6?Color.white:new Color32(27,65,61,255);
         }
         public void EnterPractice()
         {
             if(IsLoading)return;
             if(!Application.CanStreamedLevelBeLoaded(practiceScenePath)) { statusLabel.text="实操场景暂不可用，请检查场景配置。";return; }
-            module.SaveProgress();
             IsLoading=true;practiceButton.interactable=false;statusLabel.text="正在进入实操…";
             try
             {

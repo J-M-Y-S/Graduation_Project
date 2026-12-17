@@ -70,8 +70,7 @@ namespace ScienceEducation
             for (int i = 0; i < tabs.Length; i++)
             {
                 bool selected = i == CurrentCard;
-                tabs[i].GetComponent<Image>().color = selected ? new Color32(39,102,94,255) : new Color32(248,248,240,255);
-                tabs[i].GetComponentInChildren<Text>().color = selected ? Color.white : new Color32(27,65,61,255);
+                ScienceModuleUI.StyleIndex(tabs[i].GetComponent<Image>(), tabs[i].GetComponentInChildren<Text>(), selected);
             }
         }
         public void RotateTablet(float angle) { if (tablet != null) tablet.Rotate(Vector3.up,angle,Space.World); }
@@ -96,8 +95,8 @@ namespace ScienceEducation
             cameraObject.transform.LookAt(tablet.position);
             displayCamera = cameraObject.GetComponent<Camera>();
             displayCamera.cullingMask = 1 << 30; displayCamera.clearFlags = CameraClearFlags.SolidColor;
-            displayCamera.backgroundColor = new Color32(229,235,225,255);
-            displayCamera.orthographic = true; displayCamera.orthographicSize = 1.35f;
+            displayCamera.backgroundColor = new Color32(228,239,233,255);
+            displayCamera.orthographic = true; displayCamera.orthographicSize = 1.03f;
             displayCamera.nearClipPlane = .1f; displayCamera.farClipPlane = 15;
             texture = new RenderTexture(640,480,24); texture.name = "ScienceTabletPreview";
             texture.Create(); displayCamera.targetTexture = texture; tabletView.texture = texture;

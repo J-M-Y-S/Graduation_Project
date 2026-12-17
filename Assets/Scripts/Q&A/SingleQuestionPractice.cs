@@ -21,7 +21,8 @@ public sealed class SingleQuestionPractice : MonoBehaviour
     private const int PerGroup = 2;
     private readonly List<QuizQuestion> round = new List<QuizQuestion>();
     private readonly List<int> mistakes = new List<int>();
-    private readonly List<int> answers = new List<int>();
+    [SerializeField] private InputField blank;
+    private readonly List<string> answers = new List<string>();
     private int position, reviewIndex;
     private QuizQuestion Current => round[position];
     private int selected;
@@ -38,6 +39,11 @@ public sealed class SingleQuestionPractice : MonoBehaviour
             options[i].onClick.AddListener(() => SelectOption(index));
         }
         submit.onClick.AddListener(Submit);
+        blank.onValueChanged.AddListener(value =>
+        {
+            if (!submitted && Current.IsBlank)
+                submit.interactable = !string.IsNullOrWhiteSpace(value);
+        });
         results.onClick.AddListener(Advance);
         nextMistake.onClick.AddListener(() => ShowMistake((reviewIndex + 1) % mistakes.Count));
     }
@@ -48,14 +54,19 @@ public sealed class SingleQuestionPractice : MonoBehaviour
         mistakes.Clear();
         answers.Clear();
         position = 0;
-        foreach (var group in QuizQuestionBank.Groups)
+        var banks = new[] { QuizQuestionBank.Groups, QuizQuestionBank.Judgments, QuizQuestionBank.Blanks };
+        // 每个知识类别轮流跳过一种题型，使每种题型恰好出现两次。
+        int offset = Random.Range(0, banks.Length);
+        int direction = Random.value < 0.5f ? 1 : 2;
+        for (int group = 0; group < QuizQuestionBank.Categories.Length; group++)
         {
-            var pool = new List<QuizQuestion>(group);
+            int first = (offset + group * direction) % banks.Length;
+            int order = Random.Range(0, 2);
             for (int i = 0; i < PerGroup; i++)
             {
-                int draw = Random.Range(0, pool.Count);
-                round.Add(pool[draw]);
-                pool.RemoveAt(draw);
+                int type = (first + (i + order) % PerGroup) % banks.Length;
+                var pool = banks[type][group];
+                round.Add(pool[Random.Range(0, pool.Length)]);
             }
         }
         DisplayQuestion();
@@ -63,14 +74,20 @@ public sealed class SingleQuestionPractice : MonoBehaviour
 
     private void DisplayQuestion()
     {
-        progress.text = $"{QuizQuestionBank.Categories[position / PerGroup]}   /   第 {position + 1} 题，共 {round.Count} 题";
+        progress.text = $"{QuizQuestionBank.Categories[position / PerGroup]}   /   {Current.TypeName}   /   第 {position + 1} 题，共 {round.Count} 题";
         prompt.text = Current.Prompt;
         selected = -1;
         submitted = false;
+        blank.gameObject.SetActive(Current.IsBlank);
+        blank.SetTextWithoutNotify("");
+        blank.interactable = true;
+        blank.image.color = neutral;
         for (int i = 0; i < options.Length; i++)
         {
             Button option = options[i];
-            option.GetComponentInChildren<Text>().text = Choice(Current, i);
+            option.gameObject.SetActive(i < Current.Choices.Length);
+            if (!option.gameObject.activeSelf) continue;
+            option.GetComponentInChildren<Text>().text = Current.Label(i);
             option.interactable = true;
             option.image.color = neutral;
         }
@@ -78,11 +95,6 @@ public sealed class SingleQuestionPractice : MonoBehaviour
         submit.interactable = false;
         results.gameObject.SetActive(false);
         explanation.SetActive(false);
-    }
-
-    private static string Choice(QuizQuestion question, int index)
-    {
-        return $"{(char)('A' + index)}    {question.Choices[index]}";
     }
 
     private void SelectOption(int index)
@@ -96,17 +108,26 @@ public sealed class SingleQuestionPractice : MonoBehaviour
 
     private void Submit()
     {
-        if (submitted || selected < 0) return;
+        if (submitted || (Current.IsBlank ? string.IsNullOrWhiteSpace(blank.text) : selected < 0)) return;
         submitted = true;
-        bool correct = selected == Current.Answer;
-        answers.Add(selected);
+        bool correct = Current.IsBlank ? Current.Accepts(blank.text) : selected == Current.Answer;
+        answers.Add(Current.IsBlank ? blank.text.Trim() : Current.Label(selected));
         if (!correct) mistakes.Add(position);
         foreach (Button option in options) option.interactable = false;
-        options[selected].image.color = correct ? highlight : incorrect;
-        options[Current.Answer].image.color = highlight;
-        string letter = ((char)('A' + selected)).ToString();
-        char key = (char)('A' + Current.Answer);
-        feedback.text = correct ? $"回答正确 · {key}" : $"回答有误 · 你选了 {letter}，正确答案 {key}";
+        string key = Current.Key;
+        if (Current.IsBlank)
+        {
+            blank.DeactivateInputField();
+            blank.interactable = false;
+            blank.image.color = correct ? highlight : incorrect;
+        }
+        else
+        {
+            options[selected].image.color = correct ? highlight : incorrect;
+            options[Current.Answer].image.color = highlight;
+            if (Current.Choices.Length == 4) key = key.Substring(0, 1);
+        }
+        feedback.text = correct ? $"回答正确 · {key}" : $"回答有误 · 正确答案：{key}";
         detail.text = Current.Explanation;
         source.text = "复习：" + Current.Review;
         results.GetComponentInChildren<Text>(true).text = position + 1 == round.Count ? "查看成绩" : "下一题";
@@ -150,7 +171,8 @@ public sealed class SingleQuestionPractice : MonoBehaviour
         int item = mistakes[index];
         QuizQuestion question = round[item];
         reviewTitle.text = $"错题回顾  {index + 1} / {mistakes.Count}";
-        reviewAnswer.text = $"{question.Prompt}\n你的选择  {Choice(question, answers[item])}\n正确答案  {Choice(question, question.Answer)}";
+        reviewAnswer.supportRichText = false;
+        reviewAnswer.text = $"{question.Prompt}\n你的答案  {answers[item]}\n正确答案  {question.Key}";
         reviewDetail.text = $"{question.Explanation}\n复习：{question.Review}";
     }
 }

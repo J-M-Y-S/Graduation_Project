@@ -13,6 +13,9 @@ namespace ScienceEducation
         public Button playButton, replayButton;
         public Slider timeSlider;
         public Text readoutA, readoutB, timeLabel, legend;
+        public Text topicHeading, topicExplanation, topicNote, noteHeading;
+        public bool HasTopicNotes => topicHeading && topicExplanation && topicNote && noteHeading;
+        static readonly string[] NoteTitles = { "教学模型", "读图提示", "温度说明", "取样提示" };
         public float TimeMinutes { get; private set; }
         public bool IsPlaying { get; private set; }
         public int CurrentPreset { get; private set; }
@@ -76,22 +79,33 @@ namespace ScienceEducation
         void Update(){Advance(Time.unscaledDeltaTime);}
         void Refresh()
         {
-            module.objective.text=Objectives[CurrentTopic];module.objective.fontSize=19;
-            module.description.text=Notes[CurrentTopic];module.description.fontSize=17;
-            module.description.transform.parent.Find("PreviewHeading").GetComponent<Text>().text="理解与边界";
+            if (HasTopicNotes)
+            {
+                topicHeading.text = Topics[CurrentTopic];
+                topicExplanation.text = Objectives[CurrentTopic];
+                noteHeading.text = NoteTitles[CurrentTopic];
+                topicNote.text = Notes[CurrentTopic];
+            }
+            else
+            {
+                module.objective.text=Objectives[CurrentTopic];module.objective.fontSize=19;
+                module.description.text=Notes[CurrentTopic];module.description.fontSize=17;
+                module.description.transform.parent.Find("PreviewHeading").GetComponent<Text>().text="理解与边界";
+            }
             readoutA.text="A  "+RpmA+" rpm\n示意值 "+PercentAt(TimeMinutes,0).ToString("F1")+"%";
             readoutB.text="B  "+RpmB+" rpm\n示意值 "+PercentAt(TimeMinutes,1).ToString("F1")+"%";
-            legend.text="绿线 A："+RpmA+" rpm     棕线 B："+RpmB+" rpm";
+            legend.text="<color=#27665E>━  A  "+RpmA+" rpm</color>　　 <color=#AD6923>━  B  "+RpmB+" rpm</color>";
             timeLabel.text="教学时间 "+TimeMinutes.ToString("F1")+" min"+(IsPlaying?" · 播放中":" · 已暂停");
             playButton.GetComponentInChildren<Text>().text=IsPlaying?"暂停":"播放";
             timeSlider.SetValueWithoutNotify(TimeMinutes);
-            for(int i=0;i<topicButtons.Length;i++)Style(topicButtons[i],i==CurrentTopic);
+            for(int i=0;i<topicButtons.Length;i++)
+                ScienceModuleUI.StyleIndex(topicButtons[i].GetComponent<Image>(), topicButtons[i].GetComponentInChildren<Text>(), i==CurrentTopic);
             for(int i=0;i<presetButtons.Length;i++)Style(presetButtons[i],i==CurrentPreset);
             plot.SetVerticesDirty();UpdateVisuals();
         }
         void Style(Button b,bool selected)
         {
-            b.GetComponent<Image>().color=selected?new Color32(39,102,94,255):new Color32(255,254,249,255);
+            b.GetComponent<Image>().color=selected?new Color32(32,88,68,255):new Color32(228,239,233,255);
             b.GetComponentInChildren<Text>().color=selected?Color.white:new Color32(27,65,61,255);
         }
         Material Material(Color color)
@@ -128,7 +142,7 @@ namespace ScienceEducation
             var cameraObject=new GameObject("ConditionsCamera",typeof(Camera));cameraObject.transform.SetParent(displayRoot.transform,false);
             cameraObject.transform.localPosition=new Vector3(0,3,-8);cameraObject.transform.LookAt(displayRoot.transform.position);
             viewCamera=cameraObject.GetComponent<Camera>();viewCamera.cullingMask=1<<27;viewCamera.clearFlags=CameraClearFlags.SolidColor;
-            viewCamera.backgroundColor=new Color32(229,235,225,255);viewCamera.orthographic=true;viewCamera.orthographicSize=1.4f;
+            viewCamera.backgroundColor=new Color32(228,239,233,255);viewCamera.orthographic=true;viewCamera.orthographicSize=1.4f;
             viewCamera.nearClipPlane=.1f;viewCamera.farClipPlane=25;
             texture=new RenderTexture(640,380,24);texture.name="ScienceConditionsPreview";texture.Create();viewCamera.targetTexture=texture;comparisonView.texture=texture;
         }

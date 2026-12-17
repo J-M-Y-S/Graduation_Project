@@ -11,32 +11,28 @@ namespace ScienceEducation
         public RawImage instrumentView;
         public Button[] partButtons, hotspots;
         public RectTransform[] hotspotLeaders;
-        public Button overviewButton, demonstrationButton;
+        public Button overviewButton;
         public Text statusLabel;
+        public Text detailTitle, detailBody;
         public int CurrentPart { get; private set; } = -1;
-        public bool IsDemonstrating { get; private set; }
         public Camera ViewCamera { get; private set; }
         public static readonly string[] Names = { "溶杯", "搅拌桨", "机头", "控制屏", "升降支柱" };
         static readonly string[] TargetNames = { "Tube016", "Cylinder021", "Box04", "MainScreen", "TelescopicLeg" };
         static readonly string[] Descriptions = {
             "容纳溶出介质与受试片剂，是观察溶出过程的实验容器。不同杯位可用于平行观察。介质种类与体积应按所选实验方法确定。",
-            "转动时搅动介质，为实验提供规定的搅拌条件。实验需按方法控制转速与桨的位置。本页旋转仅用于观察部件，不代表设定的实验转速。",
-            "上部组件承载搅拌轴等部件，并与升降结构配合。装样或观察时可升起，运行前需确认位置。本页升降为结构动作示意。",
+            "转动时搅动介质，为实验提供规定的搅拌条件。实验需按方法控制转速与桨的位置。",
+            "上部组件承载搅拌轴等部件，并与升降结构配合。装样或观察时可升起，运行前需确认位置。",
             "用于查看和设置仪器运行相关信息。在实操模块中，可由此打开参数面板。科普页只展示其位置与作用。",
-            "支承并引导上部组件升降，帮助部件保持相对位置。点击“播放示意”可观察与机头配合的动作；实际结构与行程以仪器为准。"
+            "支承并引导上部组件升降，帮助部件保持相对位置。实际结构与行程以仪器为准。"
         };
         GameObject displayRoot;
-        Transform model;
         readonly List<Renderer> renderers = new List<Renderer>();
-        readonly List<Transform> movingParts = new List<Transform>();
-        readonly Dictionary<Transform, Vector3> initialPositions = new Dictionary<Transform, Vector3>();
-        readonly Dictionary<Transform, Quaternion> initialRotations = new Dictionary<Transform, Quaternion>();
         readonly List<Renderer>[] targets = { new List<Renderer>(), new List<Renderer>(), new List<Renderer>(), new List<Renderer>(), new List<Renderer>() };
         RenderTexture texture;
         readonly List<Material> displayMaterials = new List<Material>();
         Bounds overviewBounds;
         Vector3 desiredCenter;
-        float desiredSize, animationTime;
+        float desiredSize;
         readonly Vector3 viewingDirection = new Vector3(1, .38f, -.55f).normalized;
 
         void Awake()
@@ -48,7 +44,6 @@ namespace ScienceEducation
                 hotspots[i].onClick.AddListener(() => SelectPart(part));
             }
             overviewButton.onClick.AddListener(ShowOverview);
-            demonstrationButton.onClick.AddListener(ToggleDemonstration);
         }
         void OnEnable()
         {
@@ -63,15 +58,11 @@ namespace ScienceEducation
             displayRoot.transform.position = new Vector3(6000, 0, 0);
             var instance = Instantiate(instrumentPrefab, displayRoot.transform, false);
             instance.name = "InstrumentModel";
-            model = instance.transform; model.localPosition = Vector3.zero;
-            model.localRotation = Quaternion.identity;
+            instance.transform.localPosition = Vector3.zero;
+            instance.transform.localRotation = Quaternion.identity;
             foreach (var t in instance.GetComponentsInChildren<Transform>(true))
             {
                 t.gameObject.layer = 29;
-                initialPositions[t] = t.localPosition; initialRotations[t] = t.localRotation;
-                if (t.name == "Box02" || t.name == "Box04" || t.name == "Border" || t.name == "MainScreen" ||
-                    t.name.StartsWith("Cylinder02") && t.name != "Cylinder020" ||
-                    t.name == "Cylinder030" || t.name == "Cylinder031" || t.name == "Cylinder032") movingParts.Add(t);
             }
             renderers.AddRange(instance.GetComponentsInChildren<Renderer>());
             overviewBounds = renderers[0].bounds;
@@ -97,9 +88,10 @@ namespace ScienceEducation
             ViewCamera = cameraObject.GetComponent<Camera>();
             ViewCamera.cullingMask = 1 << 29;
             ViewCamera.clearFlags = CameraClearFlags.SolidColor;
-            ViewCamera.backgroundColor = new Color32(229,235,225,255);
+            ViewCamera.backgroundColor = new Color32(228,239,233,255);
             ViewCamera.orthographic = true; ViewCamera.nearClipPlane = .1f; ViewCamera.farClipPlane = 250;
-            texture = new RenderTexture(1280, 480, 24); texture.name = "ScienceInstrumentPreview";
+            int height = Mathf.RoundToInt(1296f * instrumentView.rectTransform.rect.height / instrumentView.rectTransform.rect.width);
+            texture = new RenderTexture(1296, height, 24); texture.name = "ScienceInstrumentPreview";
             texture.Create(); ViewCamera.targetTexture = texture; instrumentView.texture = texture;
             var lamp = new GameObject("InstrumentLight", typeof(Light));
             lamp.transform.SetParent(displayRoot.transform,false); lamp.transform.rotation = Quaternion.Euler(35,-60,0);
@@ -115,7 +107,6 @@ namespace ScienceEducation
         public void SelectPart(int index)
         {
             if (displayRoot == null) return;
-            ResetPose();
             CurrentPart = Mathf.Clamp(index,0,Names.Length-1);
             foreach (var r in renderers) r.SetPropertyBlock(null);
             var block = new MaterialPropertyBlock();
@@ -125,54 +116,38 @@ namespace ScienceEducation
             var b = GetPartBounds(CurrentPart);
             desiredCenter = b.center;
             desiredSize = Mathf.Max(3.5f,b.extents.magnitude * 1.15f);
-            module.objective.text = Names[CurrentPart] + "\n" + Descriptions[CurrentPart].Split('。')[0] + "。";
-            module.objective.fontSize = 19;
-            module.description.text = Descriptions[CurrentPart];
-            module.description.fontSize = 17;
-            module.description.transform.parent.Find("PreviewHeading").GetComponent<Text>().text = "部件说明";
-            demonstrationButton.interactable = CurrentPart == 1 || CurrentPart == 2 || CurrentPart == 4;
-            statusLabel.text = "当前部件：" + Names[CurrentPart];
+            ShowDetail((CurrentPart + 1) + "　" + Names[CurrentPart], Descriptions[CurrentPart]);
+            statusLabel.text = "图 02　溶出仪  /  " + Names[CurrentPart];
             UpdateSelection();
         }
         public void ShowOverview()
         {
             if (displayRoot == null) return;
-            ResetPose(); CurrentPart = -1;
+            CurrentPart = -1;
             foreach (var r in renderers) r.SetPropertyBlock(null);
             desiredCenter = overviewBounds.center;
             desiredSize = overviewBounds.extents.magnitude * .85f;
             ViewCamera.transform.position = desiredCenter + viewingDirection * 80;
             ViewCamera.transform.LookAt(desiredCenter); ViewCamera.orthographicSize = desiredSize;
-            module.objective.fontSize = 21;
-            module.objective.text = "点击模型上的编号或上方部件名称，认识五个部件的位置与作用。";
-            module.description.text = "当前为仪器全景。金色表示选中部件；搅拌桨与升降结构支持动作示意。";
-            module.description.fontSize = 18;
-            module.description.transform.parent.Find("PreviewHeading").GetComponent<Text>().text = "观察提示";
-            statusLabel.text = "仪器全景 · 点击编号观察部件";
-            demonstrationButton.interactable = false;
+            ShowDetail("观察提示", "点击仪器上的编号或部件名称，查看金色高亮的位置。点击“仪器全景”返回整体视图。");
+            statusLabel.text = "图 02　溶出仪全景";
             UpdateSelection();
+        }
+        void ShowDetail(string title, string body)
+        {
+            (detailTitle != null ? detailTitle : module.objective).text = title;
+            (detailBody != null ? detailBody : module.description).text = body;
         }
         void UpdateSelection()
         {
             for(int i=0;i<Names.Length;i++)
             {
                 bool selected = CurrentPart == i;
-                partButtons[i].GetComponent<Image>().color = selected ? new Color32(39,102,94,255) : new Color32(255,254,249,255);
-                partButtons[i].GetComponentInChildren<Text>().color = selected ? Color.white : new Color32(27,65,61,255);
+                var background = partButtons[i].GetComponent<Image>();
+                ScienceModuleUI.StyleIndex(background, partButtons[i].GetComponentInChildren<Text>(), selected);
+                if (selected) background.color = new Color32(228,239,233,255);
                 hotspots[i].GetComponent<Image>().color = selected ? new Color32(174,116,30,255) : new Color32(39,102,94,255);
             }
-        }
-        public void ToggleDemonstration()
-        {
-            if (CurrentPart != 1 && CurrentPart != 2 && CurrentPart != 4) return;
-            IsDemonstrating = !IsDemonstrating;
-            demonstrationButton.GetComponentInChildren<Text>().text = IsDemonstrating ? "暂停示意" : "播放示意";
-        }
-        void ResetPose()
-        {
-            IsDemonstrating = false; animationTime = 0;
-            foreach (var p in initialPositions) { p.Key.localPosition = p.Value; p.Key.localRotation = initialRotations[p.Key]; }
-            demonstrationButton.GetComponentInChildren<Text>().text = "播放示意";
         }
         void LateUpdate()
         {
@@ -181,12 +156,6 @@ namespace ScienceEducation
             ViewCamera.transform.position = Vector3.Lerp(ViewCamera.transform.position,desiredCenter + viewingDirection * 80,blend);
             ViewCamera.transform.rotation = Quaternion.Slerp(ViewCamera.transform.rotation,Quaternion.LookRotation(-viewingDirection),blend);
             ViewCamera.orthographicSize = Mathf.Lerp(ViewCamera.orthographicSize,desiredSize,blend);
-            if (IsDemonstrating)
-            {
-                animationTime += Time.unscaledDeltaTime;
-                if (CurrentPart == 1) foreach(var r in targets[1]) r.transform.localRotation = initialRotations[r.transform] * Quaternion.Euler(0,animationTime * 90,0);
-                else foreach(var t in movingParts) t.localPosition = initialPositions[t] + Vector3.down * (1 - Mathf.Cos(animationTime)) * 2.39f;
-            }
             var rect = instrumentView.rectTransform;
             var size = rect.rect.size;
             var placed = new List<Vector2>();
@@ -212,7 +181,7 @@ namespace ScienceEducation
                 hotspotLeaders[i].localRotation=Quaternion.Euler(0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg);
             }
         }
-        void OnDisable() { if(displayRoot!=null) { ResetPose(); displayRoot.SetActive(false); } }
+        void OnDisable() { if(displayRoot!=null) { displayRoot.SetActive(false); } }
         void OnDestroy()
         {
             if(ViewCamera!=null) ViewCamera.targetTexture=null;

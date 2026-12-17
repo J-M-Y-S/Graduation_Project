@@ -20,8 +20,6 @@ namespace ScienceEducation
         public Text[] completionLabels;
         public Text[] directoryLabels;
         public Button markLearnedButton;
-        public const string CompletionKey="DissolutionScience.Completed.v1";
-        public const string LastChapterKey="DissolutionScience.LastChapter.v1";
         int completedMask;
         public int CompletedCount
         {
@@ -39,16 +37,37 @@ namespace ScienceEducation
             ApplyChineseFont();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
-            completedMask=PlayerPrefs.GetInt(CompletionKey,0)&31;
-            if(markLearnedButton!=null)markLearnedButton.onClick.AddListener(MarkCurrentLearned);
-            SelectChapter(Mathf.Clamp(PlayerPrefs.GetInt(LastChapterKey,0),0,4));
+            completedMask = 0;
+            if (markLearnedButton != null)
+                markLearnedButton.onClick.AddListener(MarkCurrentLearned);
+            SelectChapter(0);
         }
 
         public void ApplyChineseFont()
         {
             var font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial Unicode MS" }, 32);
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            foreach (var label in GetComponentsInChildren<Text>(true)) label.font = font;
+            var heading = Font.CreateDynamicFontFromOSFont(new[] { "SimSun", "Songti SC", "Microsoft YaHei" }, 48);
+            foreach (var label in GetComponentsInChildren<Text>(true))
+            {
+                bool title = label == chapterTitle || label == chapterNumber || label.name == "Brand"
+                    || label.name == "CardHeading" || label.name == "DirectoryHeading"
+                    || label.name == "InstrumentHeading" || label.name == "InstrumentIndex"
+                    || label.name == "ProcessHeading" || label.name == "ProcessNoteHeading"
+                    || label.name == "ConditionHeading" || label.name == "ConditionNoteHeading"
+                    || label.name == "GuideHeading" || label.name == "GuideDetailHeading"
+                    || label.name == "ObjectiveHeading" || label.name == "PreviewHeading";
+                label.font = title && heading != null ? heading : font;
+            }
+        }
+
+        internal static void StyleIndex(Image background, Text label, bool selected)
+        {
+            var rule = background.transform.Find("SelectedRule");
+            if (rule != null) rule.gameObject.SetActive(selected);
+            background.color = new Color32(250, 250, 246, 255);
+            label.color = selected ? new Color32(32, 88, 68, 255) : new Color32(32, 57, 50, 255);
+            label.fontStyle = selected ? FontStyle.Bold : FontStyle.Normal;
         }
 
         public void SelectChapter(int index)
@@ -56,9 +75,14 @@ namespace ScienceEducation
             CurrentChapter = Mathf.Clamp(index, 0, Titles.Length - 1);
             int i = CurrentChapter;
             directory.SetActive(false);
-            chapterNumber.text = "学习单元  /  " + (i + 1).ToString("00");
+            chapterNumber.text = "第" + "一二三四五"[i] + "章";
             chapterTitle.text = Titles[i];
-            chapterSubtitle.text = Subtitles[i];
+            chapterSubtitle.text = i == 0 ? "认识片剂、崩解与溶出的基本概念。" : Subtitles[i];
+            bool hasOwnNotes = (i == 0 && basicsChapter != null) ||
+                (i == 1 && instrumentChapter != null && instrumentChapter.detailTitle != null && instrumentChapter.detailBody != null) ||
+                (i == 2 && processChapter != null && processChapter.HasStageNotes) ||
+                (i == 3 && conditionsChapter != null && conditionsChapter.HasTopicNotes);
+            objective.transform.parent.gameObject.SetActive(!hasOwnNotes);
             objective.text = Objectives[i];
             objective.fontSize = 21;
             description.fontSize = 18;
@@ -91,31 +115,24 @@ namespace ScienceEducation
             }
             for (int n = 0; n < chapterBackgrounds.Length; n++)
             {
-                chapterBackgrounds[n].color = n == i ? new Color32(39, 102, 94, 255) : new Color32(23, 59, 56, 255);
-                chapterLabels[n].color = n == i ? Color.white : new Color32(184, 206, 199, 255);
+                StyleIndex(chapterBackgrounds[n], chapterLabels[n], n == i);
             }
             RefreshProgress();
-            if(Application.isPlaying)SaveProgress();
         }
         public bool IsChapterLearned(int index){return index>=0&&index<5&&(completedMask&(1<<index))!=0;}
         public void MarkCurrentLearned()
         {
             completedMask|=1<<CurrentChapter;
-            RefreshProgress();SaveProgress();
+            RefreshProgress();
             if(practiceGuide!=null&&practiceGuide.gameObject.activeInHierarchy&&practiceGuide.CurrentStep==6)practiceGuide.ShowSummary();
-        }
-        public void SaveProgress()
-        {
-            if(!Application.isPlaying)return;
-            PlayerPrefs.SetInt(CompletionKey,completedMask);PlayerPrefs.SetInt(LastChapterKey,CurrentChapter);PlayerPrefs.Save();
         }
         void RefreshProgress()
         {
-            if(progressText!=null)progressText.text="已学 "+CompletedCount+" / 5 章 · 本机保存";
+            if(progressText!=null)progressText.text="本次已学 "+CompletedCount+" / 5 章";
             if(markLearnedButton!=null)
             {
                 bool learned=IsChapterLearned(CurrentChapter);markLearnedButton.interactable=!learned;
-                markLearnedButton.GetComponentInChildren<Text>().text=learned?"本章已学":"标记本章已学";
+                markLearnedButton.GetComponentInChildren<Text>().text=learned?"■  本章已学":"□  标记本章已学";
             }
             for(int i=0;i<5;i++)
             {

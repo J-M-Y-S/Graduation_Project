@@ -42,7 +42,7 @@ public static class ScienceModuleBuilder
         guide.reviewButton=Button("Review",panel,"返回复习",174,374,146,31,White,Ink);
         guide.practiceButton=Button("EnterPractice",panel,"进入实操 →",592,374,204,31,Ink,Color.white);
         ui.practiceGuide=guide;
-        ui.progressText=Label("LearningProgress",frame,"已学 0 / 5 章 · 本机保存",755,840,275,32,16,Muted);
+        ui.progressText=Label("LearningProgress",frame,"本次已学 0 / 5 章",755,840,275,32,16,Muted);
         ui.markLearnedButton=Button("MarkLearned",frame,"标记本章已学",490,830,240,48,White,Ink);
         ui.completionLabels=new Text[5];ui.directoryLabels=new Text[5];
         for(int i=0;i<5;i++)
@@ -62,7 +62,7 @@ public static class ScienceModuleBuilder
         EditorBuildSettings.scenes=buildScenes.ToArray();
         guide.SelectStep(0);ui.ApplyChineseFont();ui.SelectChapter(0);
         EditorUtility.SetDirty(ui);EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);
-        return "Practice guide, local progress and scene routing saved.";
+        return "Practice guide and scene routing saved.";
     }
 
     [MenuItem("Tools/Science/Add Conditions Chapter")]
@@ -176,7 +176,6 @@ public static class ScienceModuleBuilder
             chapter.hotspots[i]=b;
         }
         chapter.overviewButton=Button("Overview",panel,"仪器全景",14,369,144,36,White,Ink);
-        chapter.demonstrationButton=Button("Demonstration",panel,"播放示意",170,369,144,36,White,Ink);
         chapter.statusLabel=Label("InstrumentStatus",panel,"仪器全景 · 点击编号观察部件",334,374,465,30,16,Muted);
         ui.instrumentChapter=chapter;
         ui.ApplyChineseFont();ui.SelectChapter(0);
