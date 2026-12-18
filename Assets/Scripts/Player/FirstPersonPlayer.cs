@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace PlayerControls
 {
@@ -18,7 +17,6 @@ namespace PlayerControls
         CharacterController controller;
         float pitch;
         float verticalSpeed;
-        bool cursorReleased;
 
         public bool IsPanelOpen
         {
@@ -31,7 +29,7 @@ namespace PlayerControls
             }
         }
 
-        public bool CanControl => !cursorReleased && !IsPanelOpen
+        public bool CanControl => !IsPanelOpen
             && Cursor.lockState == CursorLockMode.Locked;
 
         void Awake()
@@ -44,17 +42,11 @@ namespace PlayerControls
 
         void OnEnable()
         {
-            cursorReleased = false;
             RefreshCursor();
         }
 
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Escape)) cursorReleased = true;
-            if (cursorReleased && !IsPanelOpen && Input.GetMouseButtonDown(0)
-                && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
-                cursorReleased = false;
-
             RefreshCursor();
             if (CanControl)
             {
@@ -85,7 +77,7 @@ namespace PlayerControls
 
         void RefreshCursor()
         {
-            bool locked = !cursorReleased && !IsPanelOpen && Application.isFocused;
+            bool locked = !IsPanelOpen && Application.isFocused;
             var mode = locked ? CursorLockMode.Locked : CursorLockMode.None;
             if (Cursor.lockState != mode) Cursor.lockState = mode;
             Cursor.visible = !locked;
