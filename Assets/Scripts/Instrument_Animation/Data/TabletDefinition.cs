@@ -12,6 +12,7 @@ namespace InstrumentAnimation
         public float massMg = 100f;   // 质量（毫克）
         public float baseK = 0.08f;   // 溶解速率系数基值 k（1/min）
         public Color color = Color.white;
+        public GameObject visualPrefab;
 
         public TabletDefinition() { }
 

@@ -11,7 +11,7 @@ namespace InstrumentAnimation.Guidance
     public sealed class GuideState
     {
         public bool Moved, Near, Raised, Down, TargetValid, Warm, Panel, SpeedValid;
-        public bool Holding, DrawerOpen, Running, SamplesDone;
+        public bool Holding, DrawerOpen, Running, SamplesDone, ScreenOpened;
         public int Filled, Loaded, MissingSchedule;
         public bool Finished { get; private set; }
         bool wasRunning, cleaned;
@@ -40,8 +40,10 @@ namespace InstrumentAnimation.Guidance
 
             if (Filled == 0 && !Panel && !Holding)
             {
-                if (!Moved && !Near) return GuideStep.Move;
-                if (!Near) return GuideStep.Approach;
+                // 出生点可能已经靠近仪器，仍需先完成首次移动提示。
+                if (!Moved) return GuideStep.Move;
+                // 靠近出生点不能代替实际打开屏幕，避免第二步被距离判定跳过。
+                if (!Near || !ScreenOpened) return GuideStep.Approach;
             }
             if (Loaded < 4 && !Raised) return GuideStep.Raise;
             if (Filled < 4) return GuideStep.Fill;

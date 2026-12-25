@@ -121,7 +121,7 @@ namespace ScienceEducation
         void CreateDisplay()
         {
             displayRoot=new GameObject("ScienceConditionsDisplay");displayRoot.transform.position=new Vector3(8000,0,0);
-            var brown=Material(new Color(.63f,.38f,.17f));var glass=Material(new Color(.46f,.64f,.67f));
+            var glass=Material(new Color(.46f,.64f,.67f));
             var steel=Material(new Color(.33f,.44f,.43f));
             for(int cup=0;cup<2;cup++)
             {
@@ -135,7 +135,8 @@ namespace ScienceEducation
                     line.widthMultiplier=.025f;line.sharedMaterial=glass;
                 }
                 for(int side=0;side<2;side++)Primitive("CupWall"+cup+side,PrimitiveType.Cube,glass,new Vector3(.025f,1.6f,.025f),new Vector3(x+(side==0?-.8f:.8f),0,0));
-                tablets[cup]=Primitive("Tablet"+cup,PrimitiveType.Cylinder,brown,new Vector3(.55f,.1f,.55f),new Vector3(x,-.65f,0));
+                tablets[cup]=ScienceModuleUI.CreateTabletView(module,displayRoot.transform,27,.55f);
+                tablets[cup].localPosition=new Vector3(x,-.65f,0);
                 Primitive("Shaft"+cup,PrimitiveType.Cylinder,steel,new Vector3(.035f,.6f,.035f),new Vector3(x,.2f,0));
                 paddles[cup]=Primitive("Paddle"+cup,PrimitiveType.Cube,steel,new Vector3(.65f,.16f,.08f),new Vector3(x,-.35f,0));
             }
@@ -151,7 +152,7 @@ namespace ScienceEducation
             if(displayRoot==null)return;
             for(int i=0;i<2;i++)
             {
-                tablets[i].localScale=new Vector3(.55f,.1f,.55f)*Mathf.Lerp(1,.45f,PercentAt(TimeMinutes,i)/100);
+                tablets[i].localScale=Vector3.one*.55f*Mathf.Lerp(1,.45f,PercentAt(TimeMinutes,i)/100);
                 paddles[i].localRotation=Quaternion.Euler(0,TimeMinutes*(i==0?RpmA:RpmB)*.6f,0);
             }
         }

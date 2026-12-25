@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace ScienceEducation
@@ -8,11 +7,11 @@ namespace ScienceEducation
     {
         public ScienceModuleUI module;
         public Button[] stepButtons;
-        public Button summaryButton, reviewButton, practiceButton;
+        [UnityEngine.Serialization.FormerlySerializedAs("summaryButton")]
+        public Button videoButton;
+        public ScienceVideoDemo videoDemo;
         public Text detailHeading, detailBody, statusLabel;
-        public string practiceScenePath="Assets/Scenes/MainScene.unity";
         public int CurrentStep { get; private set; }
-        public bool IsLoading { get; private set; }
         public static readonly string[] StepNames={"准备与检查","介质与温度","参数与取样","投片与定位","运行与观察","结果与整理"};
         static readonly string[] Instructions={
             "进入实验室后，先找到溶出仪、药片存放处与曲线屏。\n\n了解当前实验任务，确认杯位与仪器状态。需要观察杯内或投放片剂时，先确认机头位置适合操作。",
@@ -28,12 +27,12 @@ namespace ScienceEducation
         void Awake()
         {
             for(int i=0;i<stepButtons.Length;i++){int step=i;stepButtons[i].onClick.AddListener(()=>SelectStep(step));}
-            summaryButton.onClick.AddListener(ShowSummary);reviewButton.onClick.AddListener(module.ShowDirectory);
-            practiceButton.onClick.AddListener(EnterPractice);
+            videoButton.onClick.AddListener(ShowVideo);
         }
         void OnEnable(){if(Application.isPlaying)SelectStep(0);}
         public void SelectStep(int step)
         {
+            SetVideoVisible(false);
             CurrentStep=Mathf.Clamp(step,0,5);
             detailHeading.text=(CurrentStep+1).ToString("00")+"  "+StepNames[CurrentStep];
             detailBody.text=Instructions[CurrentStep];
@@ -44,18 +43,24 @@ namespace ScienceEducation
             statusLabel.text="系统操作导览 · 实际实验按适用方法执行";
             StyleSelection();
         }
-        public void ShowSummary()
+        void SetVideoVisible(bool visible)
         {
-            CurrentStep=6;
-            detailHeading.text="带着三个认识进入实操";
-            detailBody.text="01  外观变化是观察线索，溶出量需要检测依据。\n\n02  比较结果前，先确认片剂、介质与实验条件。\n\n03  教学动画与曲线帮助理解，不代替真实测定。";
-            module.objective.text="回顾科普内容，明确接下来要观察和操作的对象。";
-            module.objective.fontSize=21;
-            module.description.text="选择“返回复习”查看章节目录，或选择“进入实操”前往实验室。";
-            module.description.fontSize=19;
-            SetNoteHeadings("实操准备", "下一步");
-            statusLabel.text="本次已学 "+module.CompletedCount+" / 5 章 · 可随时复习或进入实操";
+            if (videoDemo != null) videoDemo.gameObject.SetActive(visible);
+            detailHeading.gameObject.SetActive(!visible);
+            detailBody.gameObject.SetActive(!visible);
+            module.objective.transform.parent.gameObject.SetActive(!visible);
+        }
+        public void ShowVideo()
+        {
+            if (!videoDemo) { statusLabel.text="视频未配置"; return; }
+            CurrentStep=stepButtons.Length;
+            statusLabel.text="鼠标移至视频上方，可控制播放进度和音量。";
+            SetVideoVisible(true);
             StyleSelection();
+        }
+        void OnDisable()
+        {
+            if (videoDemo) videoDemo.gameObject.SetActive(false);
         }
         void SetNoteHeadings(string purpose, string observation)
         {
@@ -67,26 +72,11 @@ namespace ScienceEducation
         {
             for(int i=0;i<=stepButtons.Length;i++)
             {
-                var button = i == stepButtons.Length ? summaryButton : stepButtons[i];
+                var button = i == stepButtons.Length ? videoButton : stepButtons[i];
                 bool selected=i==CurrentStep;
                 var background = button.GetComponent<Image>();
                 ScienceModuleUI.StyleIndex(background, button.GetComponentInChildren<Text>(), selected);
                 if (selected) background.color = new Color32(228,239,233,255);
-            }
-        }
-        public void EnterPractice()
-        {
-            if(IsLoading)return;
-            if(!Application.CanStreamedLevelBeLoaded(practiceScenePath)) { statusLabel.text="实操场景暂不可用，请检查场景配置。";return; }
-            IsLoading=true;practiceButton.interactable=false;statusLabel.text="正在进入实操…";
-            try
-            {
-                var operation=SceneManager.LoadSceneAsync(practiceScenePath,LoadSceneMode.Single);
-                if(operation==null)throw new System.InvalidOperationException("Scene load did not start.");
-            }
-            catch(System.Exception)
-            {
-                IsLoading=false;practiceButton.interactable=true;statusLabel.text="进入实操失败，请稍后重试。";
             }
         }
     }

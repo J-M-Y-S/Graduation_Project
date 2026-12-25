@@ -9,7 +9,7 @@ namespace ScienceEducation
         public ScienceModuleUI module;
         public RawImage processView;
         public Button[] stageButtons;
-        public Button playButton, replayButton, nextStageButton;
+        public Button playButton;
         public Image progressFill;
         public Text statusLabel;
         public Text stageHeading, stageExplanation, stageNote;
@@ -26,8 +26,8 @@ namespace ScienceEducation
             "外观变化只是观察线索。判断某一成分的溶出量，需要按适用方法取样、检测和计算；片剂消失不等于全部成分完全溶出。"
         };
         static readonly string[] Notes = {
-            "点击播放观看本段，段末自动暂停。可直接点击阶段名称定位。进度条仅表示演示播放位置。",
-            "棕色代表片剂或碎片，蓝点代表成分示意。图形与运动经过简化，演示时长不代表真实实验时间。",
+            "点击播放连续观看四个阶段。可直接点击阶段名称定位。进度条仅表示演示播放位置。",
+            "棕色代表片剂或碎片，蓝点代表成分示意。演示时长不代表真实实验时间。",
             "右侧为局部概念示意，与左侧不按同一比例绘制。蓝点并非气泡，介质中的成分通常不能直接用肉眼这样观察。",
             "参考：WHO《国际药典》崩解试验与溶出试验章节。本示意不用于推算具体中药片剂的溶出量或评价疗效。"
         };
@@ -50,9 +50,7 @@ namespace ScienceEducation
                 int stage=i;
                 stageButtons[i].onClick.AddListener(()=>SelectStage(stage));
             }
-            playButton.onClick.AddListener(TogglePlayback);
-            replayButton.onClick.AddListener(Replay);
-            nextStageButton.onClick.AddListener(NextStage);
+            playButton.onClick.AddListener(Play);
         }
         void OnEnable()
         {
@@ -64,26 +62,29 @@ namespace ScienceEducation
         public void SelectStage(int index)
         {
             CurrentStage=Mathf.Clamp(index,0,StageNames.Length-1);
-            NormalizedProgress=CurrentStage/4f; IsPlaying=false;
-            Refresh(); UpdateVisuals();
-        }
-        public void TogglePlayback()
-        {
-            if(IsComplete) return;
-            if(!IsPlaying && NormalizedProgress>=(CurrentStage+1)/4f && CurrentStage<3) CurrentStage++;
-            IsPlaying=!IsPlaying;
+            NormalizedProgress = (float)CurrentStage / StageNames.Length;
             Refresh();
+            UpdateVisuals();
         }
-        public void Replay() { SelectStage(0); IsPlaying=true; Refresh(); }
-        public void PausePlayback() { IsPlaying=false; Refresh(); }
-        public void NextStage() { if(CurrentStage<3) SelectStage(CurrentStage+1); }
+        void Play()
+        {
+            IsPlaying = true;
+            if (IsComplete) SelectStage(0);
+            else Refresh();
+        }
         public void Advance(float deltaSeconds)
         {
-            if(!IsPlaying || deltaSeconds<=0) return;
-            float end=(CurrentStage+1)/4f;
-            NormalizedProgress=Mathf.Min(end,NormalizedProgress+deltaSeconds/(StageDurationSeconds*4));
-            if(NormalizedProgress>=end) IsPlaying=false;
-            Refresh(); UpdateVisuals();
+            if (!IsPlaying || deltaSeconds <= 0) return;
+            NormalizedProgress = Mathf.Min(1f, NormalizedProgress + deltaSeconds / (StageDurationSeconds * StageNames.Length));
+            int stage = Mathf.Min((int)(NormalizedProgress * StageNames.Length), StageNames.Length - 1);
+            if (stage != CurrentStage || IsComplete)
+            {
+                CurrentStage = stage;
+                IsPlaying = !IsComplete;
+                Refresh();
+            }
+            else progressFill.rectTransform.anchorMax = new Vector2(NormalizedProgress, 1);
+            UpdateVisuals();
         }
         void Update() { Advance(Time.unscaledDeltaTime); }
         void Refresh()
@@ -102,12 +103,10 @@ namespace ScienceEducation
                 module.description.text=Notes[CurrentStage];
                 module.description.transform.parent.Find("PreviewHeading").GetComponent<Text>().text="观察提示";
             }
-            bool atEnd=NormalizedProgress>=(CurrentStage+1)/4f;
-            playButton.interactable=!IsComplete;
-            playButton.GetComponentInChildren<Text>().text=IsPlaying ? "暂停" : IsComplete ? "已结束" : atEnd ? "继续" : "播放";
-            nextStageButton.interactable=CurrentStage<3;
-            progressFill.rectTransform.anchorMax=new Vector2(NormalizedProgress,1);
-            statusLabel.text="节点 "+(CurrentStage+1)+" / 4 · "+(IsPlaying ? "播放中" : IsComplete ? "演示结束" : atEnd ? "段末暂停" : NormalizedProgress>CurrentStage/4f ? "已暂停" : "等待播放");
+            playButton.interactable = !IsPlaying;
+            playButton.GetComponentInChildren<Text>().text = IsComplete ? "重播" : IsPlaying ? "播放中" : "播放";
+            progressFill.rectTransform.anchorMax = new Vector2(NormalizedProgress, 1);
+            statusLabel.text = $"阶段 {CurrentStage + 1} / {StageNames.Length} · " + (IsComplete ? "演示结束" : StageNames[CurrentStage]);
             for(int i=0;i<stageButtons.Length;i++)
             {
                 bool selected=i==CurrentStage;

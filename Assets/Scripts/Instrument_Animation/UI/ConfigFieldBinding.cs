@@ -26,6 +26,17 @@ namespace InstrumentAnimation
         public string value;
         public Text valueText;
 
+        void OnEnable()
+        {
+            if (field != ConfigField.SamplePosition) return;
+            var toggle = GetComponent<Toggle>();
+            if (toggle == null || toggle.graphic == null) return;
+            // 兼容已有场景中透明的选中标记，显隐仍由 Toggle 控制。
+            var color = toggle.graphic.color;
+            color.a = 1f;
+            toggle.graphic.color = color;
+        }
+
         public void SetIntFromText(string s)
         {
             int v;

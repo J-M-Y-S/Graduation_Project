@@ -4,20 +4,25 @@ using UnityEngine.UI;
 // 共用的浅绿胶囊与线描房屋，按按钮尺寸绘制。
 public sealed class HomeBadge : MaskableGraphic
 {
+    public bool iconOnly;
+    public bool hideCapsule;
     static readonly Color32 Ink = new Color32(32, 111, 79, 255);
 
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
         var rect = GetPixelAdjustedRect();
-        Capsule(mesh, rect, new Color32(150, 202, 175, 255));
-        rect.xMin += 1.25f;
-        rect.xMax -= 1.25f;
-        rect.yMin += 1.25f;
-        rect.yMax -= 1.25f;
-        Capsule(mesh, rect, new Color32(234, 248, 239, 255));
-
-        var center = new Vector2(rect.xMin + 25, rect.center.y);
+        if (!iconOnly && !hideCapsule)
+        {
+            Capsule(mesh, rect, new Color32(150, 202, 175, 255));
+            rect.xMin += 1.25f;
+            rect.xMax -= 1.25f;
+            rect.yMin += 1.25f;
+            rect.yMax -= 1.25f;
+            Capsule(mesh, rect, new Color32(234, 248, 239, 255));
+        }
+        var tint = iconOnly || hideCapsule ? (Color32)color : Ink;
+        var center = iconOnly ? rect.center : new Vector2(rect.xMin + 25, rect.center.y);
         var points = new[] {
             new Vector2(-10, 0), new Vector2(0, 9), new Vector2(10, 0),
             new Vector2(8, 2), new Vector2(8, -8), new Vector2(2, -8),
@@ -32,10 +37,10 @@ public sealed class HomeBadge : MaskableGraphic
             var d = (b - a).normalized;
             var n = Vector2.Perpendicular(d);
             int start = mesh.currentVertCount;
-            mesh.AddVert(a - d + n, Ink, Vector2.zero);
-            mesh.AddVert(b + d + n, Ink, Vector2.zero);
-            mesh.AddVert(b + d - n, Ink, Vector2.zero);
-            mesh.AddVert(a - d - n, Ink, Vector2.zero);
+            mesh.AddVert(a - d + n, tint, Vector2.zero);
+            mesh.AddVert(b + d + n, tint, Vector2.zero);
+            mesh.AddVert(b + d - n, tint, Vector2.zero);
+            mesh.AddVert(a - d - n, tint, Vector2.zero);
             mesh.AddTriangle(start, start + 1, start + 2);
             mesh.AddTriangle(start, start + 2, start + 3);
         }

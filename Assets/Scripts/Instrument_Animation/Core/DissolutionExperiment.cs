@@ -379,7 +379,13 @@ namespace InstrumentAnimation
         void CreateTabletVisual(int cupIndex)
         {
             RemoveTabletVisual(cupIndex);
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var tablet = cups[cupIndex].tablet;
+            // 消融控制器和粒子依赖根节点的 Renderer，只取外层，避免片芯在消融后残留。
+            var surface = tablet?.visualPrefab != null ? tablet.visualPrefab.GetComponentInChildren<MeshFilter>() : null;
+            var mesh = surface != null ? surface.sharedMesh : null;
+            var go = mesh != null ? new GameObject("Tablet", typeof(MeshFilter), typeof(MeshRenderer))
+                                  : GameObject.CreatePrimitive(PrimitiveType.Cube);
+            if (mesh != null) go.GetComponent<MeshFilter>().sharedMesh = mesh;
             go.name = "TabletInCup_" + cupIndex;
             var col = go.GetComponent<Collider>();
             if (col != null) Destroy(col);
@@ -399,10 +405,13 @@ namespace InstrumentAnimation
             }
             else go.transform.position = transform.position + Vector3.down;
 
-            go.transform.localScale = Vector3.one * (0.45f * visualScale);
+            float diameter = mesh != null ? mesh.bounds.size.x : 1f;
+            go.transform.localScale = Vector3.one * (0.45f * visualScale / diameter);
             if (apparatus != null) go.transform.SetParent(apparatus.transform, true);
             var rend = go.GetComponent<Renderer>();
+            var finish = mesh != null ? surface.GetComponent<Renderer>().sharedMaterial : null;
             if (dissolveMaterial != null) rend.sharedMaterial = dissolveMaterial;
+            else if (finish != null) rend.sharedMaterial = finish;
 
             var dc = go.AddComponent<DissolveController>();
             var bubbles = go.AddComponent<DissolveBubbleParticles>();
@@ -412,8 +421,7 @@ namespace InstrumentAnimation
             bubbles.spread *= visualScale;
 
             // 用纯色贴图保留药片本身颜色（消融材质的主色来自 _MainTex）
-            var tablet = cups[cupIndex].tablet;
-            var color = tablet != null ? tablet.color : Color.white;
+            var color = finish != null ? finish.color : tablet != null ? tablet.color : Color.white;
             var inst = rend.material;
             if (inst.HasProperty("_MainTex"))
                 inst.SetTexture("_MainTex", MakeSolidTexture(color));

@@ -17,7 +17,7 @@ public sealed class ReturnToStartMenu : MonoBehaviour
 
     static void AddButton(Scene scene, LoadSceneMode mode)
     {
-        if (scene.name != "MainScene" && scene.name != "Scene1" && scene.name != "Scene2")
+        if (scene.name != "MainScene" && scene.name != "Scene2")
             return;
 
         var root = new GameObject("ReturnToStartMenu", typeof(RectTransform), typeof(CanvasRenderer), typeof(HomeBadge));
@@ -29,17 +29,7 @@ public sealed class ReturnToStartMenu : MonoBehaviour
     {
         var rect = (RectTransform)transform;
         practice = scene.name == "MainScene";
-        if (scene.name == "Scene1")
-        {
-            // 与上一章对齐，页码移到返回入口左侧。
-            var module = FindObjectOfType<ScienceEducation.ScienceModuleUI>();
-            var previous = (RectTransform)module.previousButton.transform;
-            var pos = previous.anchoredPosition;
-            Place(rect, previous.parent, pos.x - 182, pos.y - 4, 150, 46);
-            var counter = module.pageCounter.rectTransform;
-            counter.anchoredPosition = new Vector2(pos.x - 355, counter.anchoredPosition.y);
-        }
-        else if (scene.name == "Scene2")
+        if (scene.name == "Scene2")
         {
             var divider = GameObject.Find("Quiz Canvas").transform.GetComponentsInChildren<RectTransform>();
             var line = System.Array.Find(divider, item => item.name == "Divider");
@@ -61,9 +51,12 @@ public sealed class ReturnToStartMenu : MonoBehaviour
         }
 
         var badge = GetComponent<HomeBadge>();
+        var ink = new Color32(23, 89, 65, 255);
         badge.raycastTarget = !practice;
         if (!practice)
         {
+            badge.hideCapsule = true;
+            badge.color = ink;
             var button = gameObject.AddComponent<Button>();
             button.targetGraphic = badge;
             var colors = button.colors;
@@ -80,7 +73,7 @@ public sealed class ReturnToStartMenu : MonoBehaviour
         const float textLift = 4f;
         label.rectTransform.offsetMin = new Vector2(30, textLift);
         label.rectTransform.offsetMax = new Vector2(-4, textLift);
-        label.color = new Color32(23, 89, 65, 255);
+        label.color = ink;
         label.raycastTarget = false;
         label.alignment = TextAnchor.MiddleCenter;
         label.font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial Unicode MS" }, 20);

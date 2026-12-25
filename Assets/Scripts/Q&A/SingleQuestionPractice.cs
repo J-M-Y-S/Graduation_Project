@@ -5,6 +5,7 @@ using System.Collections.Generic;
 public sealed class SingleQuestionPractice : MonoBehaviour
 {
     [SerializeField] private Button[] options;
+    [SerializeField] private Text[] optionLetters;
     [SerializeField] private Button submit;
     [SerializeField] private Button results;
     [SerializeField] private GameObject explanation;
@@ -27,7 +28,7 @@ public sealed class SingleQuestionPractice : MonoBehaviour
     private QuizQuestion Current => round[position];
     private int selected;
     private bool submitted;
-    private readonly Color neutral = new Color32(239, 243, 240, 255);
+    private readonly Color neutral = new Color32(240, 246, 242, 255);
     private readonly Color highlight = new Color32(194, 230, 218, 255);
     private readonly Color incorrect = new Color32(249, 218, 213, 255);
 
@@ -74,7 +75,7 @@ public sealed class SingleQuestionPractice : MonoBehaviour
 
     private void DisplayQuestion()
     {
-        progress.text = $"{QuizQuestionBank.Categories[position / PerGroup]}   /   {Current.TypeName}   /   第 {position + 1} 题，共 {round.Count} 题";
+        progress.text = $"第 {position + 1} / {round.Count} 题　　{QuizQuestionBank.Categories[position / PerGroup]}  ·  {Current.TypeName}";
         prompt.text = Current.Prompt;
         selected = -1;
         submitted = false;
@@ -87,7 +88,8 @@ public sealed class SingleQuestionPractice : MonoBehaviour
             Button option = options[i];
             option.gameObject.SetActive(i < Current.Choices.Length);
             if (!option.gameObject.activeSelf) continue;
-            option.GetComponentInChildren<Text>().text = Current.Label(i);
+            optionLetters[i].text = Current.Choices.Length == 4 ? ((char)('A' + i)).ToString() : "";
+            option.GetComponentInChildren<Text>().text = Current.Choices[i];
             option.interactable = true;
             option.image.color = neutral;
         }
@@ -150,7 +152,7 @@ public sealed class SingleQuestionPractice : MonoBehaviour
         for (int group = 0; group < QuizQuestionBank.Categories.Length; group++)
         {
             int correct = PerGroup - mistakes.FindAll(index => index / PerGroup == group).Count;
-            lines.Add($"{QuizQuestionBank.Categories[group]}     {correct} / {PerGroup}");
+            lines.Add($"{QuizQuestionBank.Categories[group].PadRight(8, '　')}{correct} / {PerGroup}");
         }
         breakdown.text = string.Join("\n", lines);
         nextMistake.gameObject.SetActive(mistakes.Count > 1);

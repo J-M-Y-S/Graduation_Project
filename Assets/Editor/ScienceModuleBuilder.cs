@@ -15,6 +15,27 @@ public static class ScienceModuleBuilder
     static readonly Color White = new Color32(255, 254, 249, 255);
     static Font font;
 
+    public static void BindTablets(ScienceBasicsChapter chapter)
+    {
+        chapter.previewShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ScienceTabletPreview.shader");
+        var names = new[] { "02_板蓝根片", "01_复方丹参片", "03_穿心莲片", "04_牛黄解毒片" };
+        chapter.tabletPrefabs = System.Array.ConvertAll(names,
+            name => AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Medicine/" + name + ".prefab"));
+    }
+
+    public static void AddHomeIcon(Button button)
+    {
+        var label = button.GetComponentInChildren<Text>();
+        label.rectTransform.anchoredPosition += Vector2.right * 14;
+        var icon = new GameObject("HomeIcon", typeof(RectTransform), typeof(CanvasRenderer), typeof(HomeBadge)).GetComponent<HomeBadge>();
+        icon.transform.SetParent(button.transform, false);
+        icon.iconOnly = true;
+        icon.color = label.color;
+        icon.raycastTarget = false;
+        icon.rectTransform.sizeDelta = new Vector2(24, 24);
+        icon.rectTransform.anchoredPosition = new Vector2(-label.fontSize * 2 - 7, -4);
+    }
+
     [MenuItem("Tools/Science/Add Practice Guide")]
     public static string AddPracticeGuide()
     {
@@ -38,10 +59,9 @@ public static class ScienceModuleBuilder
         guide.detailHeading=Label("GuideDetailHeading",panel,"",266,70,520,64,26,Ink,true);
         guide.detailBody=Label("GuideDetailBody",panel,"",266,143,520,200,20,Ink);
         guide.statusLabel=Label("GuideStatus",panel,"",18,340,775,26,15,Muted);
-        guide.summaryButton=Button("Summary",panel,"学习总结",14,374,146,31,White,Ink);
-        guide.reviewButton=Button("Review",panel,"返回复习",174,374,146,31,White,Ink);
-        guide.practiceButton=Button("EnterPractice",panel,"进入实操 →",592,374,204,31,Ink,Color.white);
+        guide.videoButton=Button("VideoDemo",panel,"视频演示",14,374,146,31,White,Ink);
         ui.practiceGuide=guide;
+        AddVideoPanel(guide);
         ui.progressText=Label("LearningProgress",frame,"本次已学 0 / 5 章",755,840,275,32,16,Muted);
         ui.markLearnedButton=Button("MarkLearned",frame,"标记本章已学",490,830,240,48,White,Ink);
         ui.completionLabels=new Text[5];ui.directoryLabels=new Text[5];
@@ -54,7 +74,7 @@ public static class ScienceModuleBuilder
             ui.directoryLabels[i]=ui.directory.transform.Find("DirectoryChapter"+i+"/Label").GetComponent<Text>();
         }
         var buildScenes=new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-        foreach(var path in new[]{"Assets/Scenes/Scene1.unity",guide.practiceScenePath})
+        foreach(var path in new[]{"Assets/Scenes/Scene1.unity",ScienceModuleUI.PracticeScene,ScienceModuleUI.HomeScene})
         {
             var existing=buildScenes.Find(s=>s.path==path);
             if(existing==null)buildScenes.Add(new EditorBuildSettingsScene(path,true));else existing.enabled=true;
@@ -63,6 +83,101 @@ public static class ScienceModuleBuilder
         guide.SelectStep(0);ui.ApplyChineseFont();ui.SelectChapter(0);
         EditorUtility.SetDirty(ui);EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);
         return "Practice guide and scene routing saved.";
+    }
+
+    public static void AddVideoPanel(SciencePracticeGuide guide)
+    {
+        if (guide.videoDemo) return;
+        font = Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","SimHei"},32);
+        var clip = AssetDatabase.LoadAssetAtPath<UnityEngine.Video.VideoClip>("Assets/Vedio/vedio1.mp4");
+        if (!clip) throw new System.InvalidOperationException("Missing vedio1.mp4");
+        guide.videoButton.name = "VideoDemo";
+        guide.videoButton.GetComponentInChildren<Text>(true).text = "视频演示";
+        var root = Box("VideoPanel",guide.transform,330,0,1190,436,new Color32(250,250,246,255));
+        if (((RectTransform)guide.transform).rect.width < 1200)
+        {
+            root.anchoredPosition = new Vector2(250,-44);
+            root.localScale = Vector3.one * .46f;
+        }
+        root.gameObject.SetActive(false);
+        var demo = root.gameObject.AddComponent<ScienceVideoDemo>();
+        guide.videoDemo = demo;
+        var player = root.GetComponent<UnityEngine.Video.VideoPlayer>();
+        player.playOnAwake = false;
+        player.clip = clip;
+        player.renderMode = UnityEngine.Video.VideoRenderMode.RenderTexture;
+        player.audioOutputMode = UnityEngine.Video.VideoAudioOutputMode.Direct;
+        player.controlledAudioTrackCount = 1;
+        player.EnableAudioTrack(0,true);
+        var mist = new Color32(228,239,233,255);
+        var green = new Color32(32,88,68,255);
+        var mat = Box("VideoMat",root,0,0,410,436,mist);
+        float frameWidth = mat.rect.height * clip.width / clip.height;
+        var frame = Box("VideoFrame",mat,(mat.rect.width-frameWidth)/2,0,frameWidth,mat.rect.height,Color.black);
+        Object.DestroyImmediate(frame.GetComponent<Image>());
+        demo.screen = frame.gameObject.AddComponent<RawImage>();
+        demo.screen.raycastTarget = false;
+        demo.message = Label("Message",mat,"",8,379,394,48,16,Muted);
+        demo.message.alignment = TextAnchor.MiddleCenter;
+        var controls = Box("Controls",mat,0,0,0,60,green);
+        controls.anchorMin = Vector2.zero;
+        controls.anchorMax = Vector2.right;
+        controls.pivot = Vector2.zero;
+        controls.anchoredPosition = Vector2.zero;
+        demo.controls = controls;
+        demo.timeline = VideoSlider(controls,"Timeline",16,0,378,0);
+        demo.play = VideoButton(controls,"Play",4,green,ScienceVideoIcon.Shape.Triangle);
+        demo.playIcon = demo.play.GetComponentInChildren<ScienceVideoIcon>(true);
+        demo.clock = Label("Clock",controls,"00:00 / --:--",55,23,130,34,15,Color.white);
+        demo.clock.alignment = TextAnchor.MiddleLeft;
+        demo.volumeButton = VideoButton(controls,"VolumeButton",218,green,ScienceVideoIcon.Shape.Speaker);
+        demo.volume = VideoSlider(controls,"Volume",275,28,119,.7f);
+        controls.gameObject.SetActive(false);
+
+        Label("GuideDetailHeading",root,"溶出操作流程",494,7,650,54,31,green,true);
+        Box("FlowRule",root,494,70,632,1,new Color32(146,171,160,255));
+        string[] steps = {
+            "检查仪器与杯位", "加入介质，确认温度", "设置转速与取样时间",
+            "投放片剂，确认机头位置", "启动仪器，观察曲线与取样提示", "结束运行，记录结果并整理"
+        };
+        for (int i=0;i<steps.Length;i++)
+        {
+            int y = 86 + i*61;
+            Label("StepNumber"+i,root,(i+1).ToString("00"),494,y,46,36,18,green).alignment=TextAnchor.MiddleCenter;
+            Label("StepText"+i,root,steps[i],559,y,584,36,22,Ink).alignment=TextAnchor.MiddleLeft;
+            if (i<steps.Length-1)
+                Label("FlowArrow"+i,root,"↓",494,y+35,46,26,17,Muted).alignment=TextAnchor.MiddleCenter;
+        }
+        EditorUtility.SetDirty(guide);
+    }
+
+    static Button VideoButton(Transform root,string name,float x,Color background,ScienceVideoIcon.Shape shape)
+    {
+        var button = Box(name,root,x,24,46,34,background).gameObject.AddComponent<Button>();
+        button.targetGraphic = button.GetComponent<Image>();
+        var icon = new GameObject("Icon",typeof(RectTransform),typeof(CanvasRenderer),typeof(ScienceVideoIcon)).GetComponent<ScienceVideoIcon>();
+        icon.transform.SetParent(button.transform,false);
+        icon.rectTransform.sizeDelta = new Vector2(24,24);
+        icon.raycastTarget = false;
+        icon.Show(shape);
+        return button;
+    }
+
+    static Slider VideoSlider(Transform root,string name,float x,float y,float width,float value)
+    {
+        var bar = Box(name,root,x,y,width,24,Color.clear);
+        Box("Track",bar,0,10,width,4,new Color32(113,149,139,255));
+        var fill = Box("Fill",bar,0,0,0,4,Color.white);
+        fill.pivot = new Vector2(.5f,.5f);
+        fill.sizeDelta = new Vector2(0,-20);
+        var handle = Box("Handle",bar,0,0,9,-12,Color.white);
+        handle.pivot = new Vector2(.5f,.5f);
+        var slider = bar.gameObject.AddComponent<Slider>();
+        slider.fillRect = fill;
+        slider.handleRect = handle;
+        slider.targetGraphic = handle.GetComponent<Image>();
+        slider.value = value;
+        return slider;
     }
 
     [MenuItem("Tools/Science/Add Conditions Chapter")]
@@ -131,15 +246,13 @@ public static class ScienceModuleBuilder
         Object.DestroyImmediate(image.GetComponent<Image>());
         chapter.processView=image.gameObject.AddComponent<RawImage>();
         Box("ProcessDivider",panel,406,98,1,222,new Color32(193,208,192,255));
-        Label("Legend",panel,"棕色：片剂或碎片   蓝点：成分示意（并非气泡，不代表真实数量）",22,325,770,26,15,Muted);
+        Label("Legend",panel,"棕色：片剂或碎片   蓝点：成分示意（并非气泡）",22,325,770,26,15,Muted);
         var track=Box("PlaybackTrack",panel,14,354,784,5,new Color32(193,208,192,255));
         var fill=Box("PlaybackFill",track,0,0,0,0,Ink);
         fill.anchorMin=Vector2.zero;fill.anchorMax=new Vector2(0,1);fill.offsetMin=fill.offsetMax=Vector2.zero;
         chapter.progressFill=fill.GetComponent<Image>();
-        chapter.playButton=Button("PlayPause",panel,"播放",14,371,100,34,Ink,Color.white);
-        chapter.replayButton=Button("Replay",panel,"重播",124,371,100,34,White,Ink);
-        chapter.nextStageButton=Button("NextStage",panel,"下一节点",234,371,144,34,White,Ink);
-        chapter.statusLabel=Label("PlaybackStatus",panel,"节点 1 / 4 · 等待播放",402,377,390,28,16,Muted);
+        chapter.playButton=Button("Play",panel,"播放",14,371,100,34,Ink,Color.white);
+        chapter.statusLabel=Label("PlaybackStatus",panel,"阶段 1 / 4 · 接触介质",402,377,390,28,16,Muted);
         ui.processChapter=chapter;chapter.SelectStage(0);
         ui.ApplyChineseFont();ui.SelectChapter(0);
         EditorUtility.SetDirty(ui);EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);
@@ -208,10 +321,11 @@ public static class ScienceModuleBuilder
         Object.DestroyImmediate(rawBox.GetComponent<Image>());
         chapter.tabletView = rawBox.gameObject.AddComponent<RawImage>();
         chapter.tabletView.color=Color.white;
-        Label("TabletCaption",panel,"通用片剂 · 外形示意",24,300,290,30,17,Muted);
-        chapter.rotateLeft = Button("RotateLeft",panel,"左转",20,345,90,40,White,Ink);
-        chapter.rotateRight = Button("RotateRight",panel,"右转",116,345,90,40,White,Ink);
-        chapter.resetView = Button("ResetView",panel,"复位",212,345,90,40,White,Ink);
+        chapter.tabletCaption = Label("TabletCaption",panel,"图 01　板蓝根片外形示意",24,300,290,30,17,Muted);
+        chapter.previousTablet = Button("PreviousTablet",panel,"上一种",20,345,90,40,White,Ink);
+        chapter.resetView = Button("ResetView",panel,"复位",116,345,90,40,White,Ink);
+        chapter.nextTablet = Button("NextTablet",panel,"下一种",212,345,90,40,White,Ink);
+        BindTablets(chapter);
         Box("CardDivider",panel,324,78,1,310,new Color32(193,208,192,255));
         chapter.cardHeading = Label("CardHeading",panel,"",344,78,444,60,25,Ink,true);
         chapter.cardBody = Label("CardBody",panel,"",344,147,444,208,19,Ink);
@@ -273,6 +387,7 @@ public static class ScienceModuleBuilder
         var frame = Box("DesignFrame", root.transform, 0,0,1600,900,Paper);
         frame.anchorMin = frame.anchorMax = frame.pivot = new Vector2(.5f,.5f); frame.anchoredPosition = Vector2.zero;
         var ui = root.GetComponent<ScienceModuleUI>();
+        ui.demonstrationTablet = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Medicine/02_板蓝根片.prefab");
         var sidebar = Box("Chapters",frame,0,0,270,900,new Color32(23,59,56,255));
         Label("Brand",sidebar,"本草 · 溶出",28,34,220,44,30,Color.white,true);
         Label("Module",sidebar,"三维仿真系统  /  科普",28,88,220,30,17,new Color32(176,204,192,255));
@@ -310,11 +425,10 @@ public static class ScienceModuleBuilder
         Label("PreviewHeading",knowledge,"内容预览",26,245,360,34,18,Muted,true);
         ui.description=Label("Description",knowledge,"",26,295,358,105,18,Muted);
         Label("Hint",frame,"学习提示：按 Esc 可打开或收起科普目录",310,777,870,32,16,Muted);
-        ui.previousButton=Button("Previous",frame,"← 上一节",310,830,166,48,White,Ink);
-        UnityEventTools.AddPersistentListener(ui.previousButton.onClick,ui.Previous);
+        ui.practiceButton=Button("EnterPractice",frame,"进入实操",310,830,166,48,White,Ink);
         ui.pageCounter=Label("PageCounter",frame,"",1035,836,150,40,20,Muted);
-        ui.nextButton=Button("Next",frame,"下一节 →",1380,830,180,48,Ink,Color.white);
-        UnityEventTools.AddPersistentListener(ui.nextButton.onClick,ui.Next);
+        ui.homeButton=Button("ReturnHome",frame,"返回首页",1380,830,180,48,Ink,Color.white);
+        AddHomeIcon(ui.homeButton);
         var directory=Box("Directory",frame,286,140,1298,660,Paper); ui.directory=directory.gameObject;
         Label("DirectoryHeading",directory,"从这里开始探索",40,30,1100,75,42,Ink,true);
         Label("DirectoryDescription",directory,"按顺序学习，或选择你想了解的章节。",40,112,1100,42,22,Muted);

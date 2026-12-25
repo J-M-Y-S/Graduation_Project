@@ -39,7 +39,7 @@ namespace InstrumentAnimation.Guidance
         string caption, report;
         float nextCheck, changedAt, lastTemp;
         int dry, empty, wet, completed;
-        bool english, hidden, heating, countdown, wasRunning;
+        bool english, hidden, heating, countdown, wasRunning, loadingQuiz;
         GuideStep step;
 
         void Start()
@@ -62,12 +62,24 @@ namespace InstrumentAnimation.Guidance
             var exp = DissolutionExperiment.Instance;
             var cfg = ExperimentConfig.Instance;
             if (!exp || !cfg) { overlay.enabled = false; return; }
-            if (Input.GetKeyDown(KeyCode.G) || Input.GetKeyDown(KeyCode.N))
+            if (Input.GetKeyDown(KeyCode.G) || Input.GetKeyDown(KeyCode.N) || Input.GetKeyDown(KeyCode.H))
             {
                 var selected = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
                 var field = selected ? selected.GetComponentInParent<InputField>() : null;
                 if (!field || !field.isFocused)
                 {
+                    if (!hidden && step == GuideStep.Summary && Input.GetKeyDown(KeyCode.H) && !loadingQuiz)
+                    {
+                        if (Application.CanStreamedLevelBeLoaded("Scene2"))
+                        {
+                            loadingQuiz = true;
+                            Cursor.lockState = CursorLockMode.None;
+                            Cursor.visible = true;
+                            if (SceneManager.LoadSceneAsync("Scene2") != null) return;
+                            loadingQuiz = false;
+                        }
+                        Debug.LogWarning("问答模块加载失败，请检查 Scene2 场景配置。");
+                    }
                     if (Input.GetKeyDown(KeyCode.G)) hidden = !hidden;
                     if (!hidden && Input.GetKeyDown(KeyCode.N) && step == GuideStep.Summary) state.ResetReview();
                     nextCheck = 0;
@@ -96,6 +108,7 @@ namespace InstrumentAnimation.Guidance
         {
             english = LocalizationManager.Instance && LocalizationManager.Instance.IsEnglish;
             state.Panel = screen && screen.parameterPanel && screen.parameterPanel.activeInHierarchy;
+            state.ScreenOpened |= state.Panel;
             state.Down = !tester || tester.IsHeadDown();
             state.Raised = !tester || !tester.headGroup ||
                 Mathf.Abs(tester.headGroup.localPosition.y - tester.headUpY) < .05f;
@@ -171,7 +184,7 @@ namespace InstrumentAnimation.Guidance
                 n <= 10 ? T("参数与取样","Parameters") : n <= 14 ? T("投片与定位","Tablet placement") :
                 n <= 16 ? T("运行与观察","Observation") : n == 19 ? T("实验总结","Summary") : T("结果与整理","Results");
             string action, status = $"{lastTemp:F1} / {cfg.targetTemperature:F1} °C   ·   AB/CD {cfg.initialSpeedAB}/{cfg.initialSpeedCD} rpm";
-            string controls = step == GuideStep.Summary ? T("N  新一轮引导      G  自由探索","N  New guide     G  Free mode") :
+            string controls = step == GuideStep.Summary ? T("N  新一轮引导      G  自由探索\n按 H 键进入问答模块","N  New guide     G  Free mode\nPress H to enter the quiz") :
                 T("G  隐藏引导 / 恢复引导","G  Hide / show guide");
             bool water = DissolutionExperiment.IsWaterUIOpen();
             target = screen ? screen.transform : null;
@@ -180,9 +193,12 @@ namespace InstrumentAnimation.Guidance
             switch (step)
             {
                 case GuideStep.Move:
-                case GuideStep.Approach:
                     action = T("用 WASD 移动，鼠标转向。\n靠近溶出仪的主屏幕。","Move with WASD and look with the mouse. Approach the tester screen.");
                     status = T("跟随方向标记找到仪器","Follow the screen marker");
+                    break;
+                case GuideStep.Approach:
+                    action = T("靠近溶出仪，点击主屏幕打开参数面板。","Approach the tester and click its screen to open the parameter panel.");
+                    status = T("打开主屏幕后进入下一步","Open the screen to continue");
                     break;
                 case GuideStep.Raise:
                 case GuideStep.Lower:

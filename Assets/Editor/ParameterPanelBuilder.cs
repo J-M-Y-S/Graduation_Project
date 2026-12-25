@@ -407,7 +407,7 @@ public class ParameterPanelBuilder
         bgRT.offsetMin = Vector2.zero; bgRT.offsetMax = Vector2.zero;
         toggle.targetGraphic = bg.GetComponent<Image>();
 
-        var check = CreatePanel(go.transform, "Checkmark", new Color(0.22f, 0.56f, 0.86f, 0f));
+        var check = CreatePanel(go.transform, "Checkmark", new Color(0.22f, 0.56f, 0.86f, 1f));
         var chkRT = check.GetComponent<RectTransform>();
         chkRT.anchorMin = Vector2.zero; chkRT.anchorMax = Vector2.one;
         chkRT.offsetMin = new Vector2(6, 6); chkRT.offsetMax = new Vector2(-6, -6);
